@@ -9,6 +9,12 @@ All notable changes to this project's UI design will be documented in this file.
 - [Search]
 - [Product]
 
+## 11-13-2026
+
+### Added
+- [Product] v1.0
+    - Drafted design and layout
+
 ## 10-30-2026
 
 ### Added
