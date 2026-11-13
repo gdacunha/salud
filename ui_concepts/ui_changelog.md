@@ -15,6 +15,13 @@ All notable changes to this project's UI design will be documented in this file.
 - [Product] v1.0
     - Drafted design and layout
 
+### Changed
+- [Diary] v2.0
+    - Updated to version 2.0
+        - Seperated time controls/streak indicator bar and graph info
+        - Decluttered log list
+        - Added add food button to log
+
 ## 10-30-2026
 
 ### Added
