@@ -1,7 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import '../../services/database_helper.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/diary_summary_card.dart';
+import '../../widgets/food_detail_sheet.dart';
+import '../../widgets/food_log_card.dart';
+import '../../widgets/glass.dart';
 import '../../widgets/week_strip.dart';
 
 class DiaryView extends StatefulWidget {
@@ -90,9 +95,67 @@ class _DiaryViewState extends State<DiaryView> {
         sodiumMg: _sum('sodium') * 1000, // stored in grams
       );
 
-  // TODO: _logTitle ("Today's Log" / "Yesterday's Log" / "MMM d Log")
-  // TODO: _openEntry -> food detail sheet + delete
-  // TODO: overflow menu with "Clear All History" + confirm dialog
+  String get _logTitle {
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (_selected == today) return "Today's Log";
+    if (_selected == DateTime(today.year, today.month, today.day - 1)) {
+      return "Yesterday's Log";
+    }
+    return '${DateFormat('MMM d').format(_selected)} Log';
+  }
+
+  Future<void> _openEntry(ScannedProductRecord record) async {
+    final result = await showFoodDetailSheet(context, record);
+    if (result == 'delete' && record.id != null) {
+      await _db.deleteScan(record.id!);
+      await _load();
+    }
+  }
+
+  Future<void> _showMenu() async {
+    final action = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (ctx) => CupertinoActionSheet(
+        actions: [
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, 'clear'),
+            child: const Text('Clear All History'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+    if (action == 'clear') await _confirmClear();
+  }
+
+  Future<void> _confirmClear() async {
+    final confirm = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: const Text('Clear History'),
+        content: const Text('Delete all logged foods? This can\'t be undone.'),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await _db.clearAllScans();
+      await _load();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +163,8 @@ class _DiaryViewState extends State<DiaryView> {
     return ColoredBox(
       color: AppColors.background,
       child: ListView(
+        // Extra bottom padding so the last card can scroll above (and under)
+        // the floating glass tab bar.
         padding: EdgeInsets.fromLTRB(
           16,
           media.padding.top + 8,
@@ -107,16 +172,39 @@ class _DiaryViewState extends State<DiaryView> {
           media.padding.bottom + 110,
         ),
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(4, 0, 0, 14),
-            child: Text(
-              'Diary',
-              style: TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ink,
-                letterSpacing: -0.8,
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 0, 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Diary',
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                    letterSpacing: -0.8,
+                  ),
+                ),
+                GestureDetector(
+                  onTap: _showMenu,
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: GlassContainer(
+                      borderRadius: 22,
+                      blur: 16,
+                      child: Center(
+                        child: Icon(
+                          Icons.more_horiz_rounded,
+                          size: 26,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           WeekStrip(
@@ -131,7 +219,13 @@ class _DiaryViewState extends State<DiaryView> {
             calorieGoal: _calorieGoal,
             totals: _totals,
           ),
-          // TODO: FoodLogCard for the selected day's entries
+          const SizedBox(height: 11),
+          FoodLogCard(
+            title: _logTitle,
+            entries: _entries,
+            onEntryTap: _openEntry,
+            onAddFood: widget.onAddFood,
+          ),
         ],
       ),
     );
