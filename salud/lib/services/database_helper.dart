@@ -14,6 +14,10 @@ class ScannedProductRecord {
   final String? ingredientsText;
   final double healthScore;
   final DateTime scannedAt;
+
+  /// Amount eaten, in grams. Defaults to 100 g until the user can enter
+  /// their own amount (all nutrients are stored per 100 g).
+  final double servingGrams;
   
   ScannedProductRecord({
     this.id,
@@ -25,7 +29,14 @@ class ScannedProductRecord {
     this.ingredientsText,
     required this.healthScore,
     required this.scannedAt,
+    this.servingGrams = 100,
   });
+
+  /// Calories for the logged amount (nutrients are per 100 g).
+  double get calories {
+    final kcal = (getNutrients()['energyKCal'] as num?)?.toDouble() ?? 0;
+    return kcal * servingGrams / 100.0;
+  }
   
   Map<String, dynamic> toMap() {
     return {
@@ -38,6 +49,7 @@ class ScannedProductRecord {
       'ingredients_text': ingredientsText,
       'health_score': healthScore,
       'scanned_at': scannedAt.toIso8601String(),
+      'serving_grams': servingGrams,
     };
   }
   
@@ -52,6 +64,7 @@ class ScannedProductRecord {
       ingredientsText: map['ingredients_text'] as String?,
       healthScore: map['health_score'] as double,
       scannedAt: DateTime.parse(map['scanned_at'] as String),
+      servingGrams: (map['serving_grams'] as num?)?.toDouble() ?? 100,
     );
   }
   
@@ -116,8 +129,9 @@ class DatabaseHelper {
     
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
   
@@ -132,7 +146,8 @@ class DatabaseHelper {
         nutrients_json TEXT NOT NULL,
         ingredients_text TEXT,
         health_score REAL NOT NULL,
-        scanned_at TEXT NOT NULL
+        scanned_at TEXT NOT NULL,
+        serving_grams REAL NOT NULL DEFAULT 100
       )
     ''');
     
@@ -149,6 +164,14 @@ class DatabaseHelper {
     print('Database tables created successfully');
   }
   
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+        'ALTER TABLE scanned_products ADD COLUMN serving_grams REAL NOT NULL DEFAULT 100',
+      );
+    }
+  }
+
   /// Insert a new scanned product
   Future<int> insertScan(ScannedProductRecord record) async {
     final db = await database;
@@ -280,6 +303,51 @@ class DatabaseHelper {
     return avg != null ? (avg as num).toDouble() : 0.0;
   }
   
+  static String _dayKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// All scans logged on the given local calendar day, oldest first.
+  Future<List<ScannedProductRecord>> getScansForDay(DateTime day) async {
+    final db = await database;
+    // scanned_at is a local ISO-8601 string, so its first 10 chars are the local date.
+    final maps = await db.query(
+      'scanned_products',
+      where: 'substr(scanned_at, 1, 10) = ?',
+      whereArgs: [_dayKey(day)],
+      orderBy: 'scanned_at ASC',
+    );
+    return maps.map(ScannedProductRecord.fromMap).toList();
+  }
+
+  /// Every local calendar day (midnight) that has at least one scan.
+  Future<Set<DateTime>> getLoggedDays() async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      'SELECT DISTINCT substr(scanned_at, 1, 10) AS day FROM scanned_products',
+    );
+    return rows.map((r) {
+      final p = (r['day'] as String).split('-').map(int.parse).toList();
+      return DateTime(p[0], p[1], p[2]);
+    }).toSet();
+  }
+
+  /// Consecutive days with at least one log. If nothing is logged yet today,
+  /// the streak still counts up to yesterday so it doesn't read 0 every morning.
+  Future<int> getCurrentStreak() async {
+    final days = await getLoggedDays();
+    final now = DateTime.now();
+    var cursor = DateTime(now.year, now.month, now.day);
+    if (!days.contains(cursor)) {
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+    }
+    var streak = 0;
+    while (days.contains(cursor)) {
+      streak++;
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+    }
+    return streak;
+  }
+
   /// Close the database
   Future<void> close() async {
     final db = await database;
