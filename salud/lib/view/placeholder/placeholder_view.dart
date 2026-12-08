@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_color.dart';
 
 class PlaceholderView extends StatelessWidget {
   const PlaceholderView({super.key, required this.title});

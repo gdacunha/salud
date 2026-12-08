@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/database_helper.dart';
 import '../services/health_score_calculator.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_color.dart';
 import 'score_chip.dart';
 
 class FoodLogCard extends StatelessWidget {

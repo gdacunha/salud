@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import '../../services/database_helper.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_color.dart';
 import '../../widgets/diary_summary_card.dart';
 import '../../widgets/food_detail_sheet.dart';
 import '../../widgets/food_log_card.dart';

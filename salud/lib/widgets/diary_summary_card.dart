@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_color.dart';
 import 'calorie_ring.dart';
 
 class DiaryTotals {

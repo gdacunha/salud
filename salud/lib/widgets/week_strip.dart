@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_color.dart';
 
 /// Sun–Sat strip for the week containing [selected]. Days with logged food get
 /// an orange letter badge; the selected day is a teal circle.
